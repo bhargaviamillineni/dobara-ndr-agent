@@ -46,9 +46,23 @@ T = {
            "मैं सिर्फ़ इस डिलीवरी में मदद कर सकता हूँ: समय, पता, भुगतान या वापसी।", "இந்த டெலிவரிக்கு மட்டுமே உதவ முடியும்: நேரம், முகவரி, கட்டணம், திருப்பம்."),
  "saving": ("We have your request but it is not saved yet. We are still trying.", "Aapki request mil gayi, abhi save nahi hui. Hum koshish kar rahe hain.",
            "आपका अनुरोध मिल गया, अभी दर्ज नहीं हुआ। हम कोशिश कर रहे हैं।", "உங்கள் கோரிக்கை கிடைத்தது, இன்னும் பதிவாகவில்லை. முயற்சி செய்கிறோம்."),
+ "ask_yes_no": ("I still need your answer: YES to confirm, or NO to choose something else.", "Confirm karne ke liye YES likhiye, ya kuch aur chunne ke liye NO.",
+           "पक्का करने के लिए हाँ लिखें, या कुछ और चुनने के लिए नहीं।", "உறுதிப்படுத்த ஆம், வேறு தேர்வுக்கு இல்லை என்று எழுதுங்கள்."),
+ "options": ("Okay, nothing has changed. You can choose a new delivery day, correct your address, pay online or return the order.",
+             "Theek hai, kuch nahi badla. Naya delivery din, address sudhaar, online payment ya return chun sakte hain.",
+             "ठीक है, कुछ नहीं बदला। आप नया दिन, पता सुधार, ऑनलाइन भुगतान या वापसी चुन सकते हैं।",
+             "சரி, எதுவும் மாறவில்லை. புதிய நாள், முகவரி திருத்தம், ஆன்லைன் கட்டணம் அல்லது திருப்பம் தேர்வு செய்யலாம்."),
+ "pay_later": ("I cannot arrange payment after delivery. You can pay online now, or choose a day when you will have cash.",
+               "Delivery ke baad payment nahi ho sakta. Abhi online pay karein, ya woh din batayein jab cash ho.",
+               "डिलीवरी के बाद भुगतान नहीं हो सकता। अभी ऑनलाइन भुगतान करें, या वह दिन बताएँ जब कैश हो।",
+               "டெலிவரிக்குப் பிறகு பணம் செலுத்த இயலாது. இப்போது ஆன்லைனில் செலுத்தலாம், அல்லது பணம் இருக்கும் நாளைச் சொல்லுங்கள்."),
  "handoff": ("Our team will follow up with you.", "Humari team aapse baat karegi.", "हमारी टीम आपसे संपर्क करेगी।", "எங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்."),
  "reminder": ("Reminder: your order is waiting. Please reply.", "Reminder: aapka order ruka hua hai. Reply kijiye.", "रिमाइंडर: आपका ऑर्डर रुका हुआ है। कृपया जवाब दें।", "நினைவூட்டல்: உங்கள் ஆர்டர் காத்திருக்கிறது. பதில் அனுப்புங்கள்."),
 }
+HOW = (" Reply YES or NO.", " YES ya NO likhiye.", " हाँ या नहीं लिखें।", " ஆம் அல்லது இல்லை என்று பதிலளியுங்கள்.")
+for name in [n for n in T if n.startswith("confirm_")]:
+    T[name] = tuple(question + how for question, how in zip(T[name], HOW))
+
 LANGS = ("en", "hinglish", "hi", "ta")
 
 

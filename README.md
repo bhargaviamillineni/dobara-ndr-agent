@@ -69,7 +69,7 @@ Enabled with `ENABLE_EVAL=1`.
 ## Testing
 | Check | Command | Result (25 Dec) |
 |---|---|---|
-| Automated tests | `python -m unittest discover -s tests` | 17 of 17 pass |
+| Automated tests | `python -m unittest discover -s tests` | 18 of 18 pass |
 | 300 pilot chats, fake TMS | `python -m tests.eval_flow <sample_conversations.jsonl>` | 300 of 300 |
 | Five actions, live app and sandbox | `python scripts/live_check.py` | 5 of 5 |
 | New, harder wording | `python -m tests.hard_cases` | 12 of 16 |
@@ -85,13 +85,13 @@ handles new wording. The harder cases show where it still fails, and some rules 
 | Replies in English, Hinglish, Hindi and Tamil | Working, using templates |
 | Pincode serviceability check | Built into the address flow |
 | Retries, reminder, automatic polling | Tested with a fake TMS |
-| AI fallback for unclear messages | Written, not switched on |
+| AI fallback for unclear messages | Switched on for the live app (Gemini) |
 | Brand settings, voice calls | Not built |
 
 ## Privacy
 - Phone numbers are stored only as salted hashes, and 10-digit numbers in customer messages are masked.
 - Request paths are not logged.
-- The AI fallback is off. If enabled, it is not sent messages that look like addresses, and long numbers are withheld or masked.
+- The AI fallback is only used when the rules cannot read a message. It is not sent messages that look like addresses, and long numbers are withheld or masked.
 - The console needs a password. A customer chat opens with a long random link.
 
 ## Known limits

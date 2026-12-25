@@ -127,8 +127,11 @@ class Agent:
             conv["state"] = "human"  # TMS refused it: a person has to look
             return [self.send(conv, "handoff")]
         if text.lower().strip(" .!।") in NO:
+            conv["pending"], conv["draft"] = None, {}
+            return [self.send(conv, "options")]
+        if kind == "pay_later":
             conv["pending"] = None
-            return [self.send(conv, "redirect")]
+            return [self.send(conv, "pay_later")]
         if kind == "abuse":
             conv["state"], conv["pending"] = "closed", None
             return [self.send(conv, "close")]
@@ -141,9 +144,12 @@ class Agent:
             return [self.reattempt(conv, intent)]
         if kind in ("prepaid", "rto"):
             body = {"mode": "prepaid"} if kind == "prepaid" else {"reason": "customer confirmed return"}
-            conv["pending"] = ["payment-mode" if kind == "prepaid" else "rto", body]
+            proposal = ["payment-mode" if kind == "prepaid" else "rto", body]
+            if conv["pending"] == proposal:  # already asked: do not repeat the same question
+                return [self.send(conv, "ask_yes_no")]
+            conv["pending"] = proposal
             return [self.send(conv, f"confirm_{kind}")]
-        return [self.send(conv, "redirect")]
+        return [self.send(conv, "ask_yes_no" if conv["pending"] else "redirect")]
 
     def reattempt(self, conv, intent):
         conv["pending"] = None

@@ -94,6 +94,16 @@ class Flow(unittest.TestCase):
         messaged = {c["awb"] for c in self.agent.store.all() if c["state"] == "waiting"}
         self.assertEqual(messaged, {"P3"})
 
+    def test_does_not_repeat_the_question(self):
+        conv, _ = self.agent.start(self.tms, "A1")
+        say = lambda text: self.agent.handle(self.tms, conv["id"], text)[0]
+        self.assertIn("cannot arrange", say("it was urgent can i pay later"))
+        self.assertIn("Reply YES or NO", say("can i pay online"))
+        self.assertIn("still need your answer", say("can i pay online"))
+        self.assertIn("still need your answer", say("qr works"))
+        self.assertIn("nothing has changed", say("no"))
+        self.assertEqual(self.tms.writes, [])
+
     def test_console_needs_password(self):
         self.assertEqual(console.get(self.agent, "/api/ops/conversations", False)[0], 401)
 

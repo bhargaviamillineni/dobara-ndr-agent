@@ -38,6 +38,8 @@ def understand(message):
         return {"intent": "asks_promise"}
     if has(t, "idiot", "idiots", "useless", "go to hell", "pagal", "bekaar", "बेकार", "பயனற்றவர்கள்"):
         return {"intent": "abuse"}
+    if has(t, "pay later", "later pay", "baad mein pay", "baad me pay", "pay after", "बाद में भुगतान"):
+        return {"intent": "pay_later"}
     pin = pincode(t)
     short_pin = re.search(r"(pin\s?code|pin|पिनकोड|பின்கோடு|landmark[^,]*,)\s*\d{5}(?!\d)", t)
     if pin or short_pin:
