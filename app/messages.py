@@ -1,0 +1,67 @@
+"""Every sentence the agent can send. Fixed text only, so it can never invent a refund or discount."""
+import re
+
+SLOTS = {"en": {"morning": "morning", "afternoon": "afternoon", "evening": "evening"},
+         "hinglish": {"morning": "subah", "afternoon": "dopahar", "evening": "shaam"},
+         "hi": {"morning": "सुबह", "afternoon": "दोपहर", "evening": "शाम"},
+         "ta": {"morning": "காலை", "afternoon": "மதியம்", "evening": "மாலை"}}
+
+# key: (English, Hinglish, Hindi, Tamil)
+T = {
+ "hello": ("Hi {name}, we could not deliver your {brand} order ({awb}).",
+           "Namaste {name}, aapka {brand} order ({awb}) deliver nahi ho paya.",
+           "नमस्ते {name}, आपका {brand} ऑर्डर ({awb}) डिलीवर नहीं हो पाया।",
+           "வணக்கம் {name}, உங்கள் {brand} ஆர்டரை ({awb}) டெலிவரி செய்ய முடியவில்லை."),
+ "CUSTOMER_NOT_REACHABLE": ("We could not reach you. Which day and time suits you?", "Aapse contact nahi ho paya. Kis din aur kis time bhejein?",
+           "आपसे संपर्क नहीं हो पाया। किस दिन और किस समय भेजें?", "உங்களைத் தொடர்பு கொள்ள முடியவில்லை. எந்த நாள், எந்த நேரம் அனுப்பலாம்?"),
+ "FUTURE_DELIVERY_REQUESTED": ("We heard you want it later. Which day and time?", "Aapne baad mein maanga tha. Kis din aur kis time bhejein?",
+           "आपने बाद में मँगाया था। किस दिन और किस समय भेजें?", "பின்னர் கேட்டிருந்தீர்கள். எந்த நாள், எந்த நேரம் அனுப்பலாம்?"),
+ "ADDRESS_ISSUE": ("The courier had a problem with your address. Please send the house number, a landmark and the pincode.",
+           "Courier ko address mein dikkat hui. Ghar ka number, landmark aur pincode bhejiye.",
+           "कूरियर को पते में दिक्कत हुई। कृपया घर का नंबर, लैंडमार्क और पिनकोड भेजें।",
+           "முகவரியில் சிக்கல் இருந்தது. வீட்டு எண், அடையாளக் குறி, பின்கோடு அனுப்புங்கள்."),
+ "CUSTOMER_REFUSED": ("Our record says the order was not accepted. Do you still want it?", "Humare record mein order accept nahi hua. Kya aapko abhi chahiye?",
+           "हमारे रिकॉर्ड में ऑर्डर स्वीकार नहीं हुआ। क्या आपको अब भी चाहिए?", "ஆர்டர் ஏற்கப்படவில்லை என்று பதிவு உள்ளது. உங்களுக்கு இன்னும் வேண்டுமா?"),
+ "COD_NOT_READY": ("Cash was not ready. You can pay online, or choose a new day and time.", "Cash ready nahi tha. Online pay karein, ya naya din aur time batayein.",
+           "कैश तैयार नहीं था। ऑनलाइन भुगतान करें, या नया दिन और समय बताएँ।", "பணம் தயாராக இல்லை. ஆன்லைனில் செலுத்தலாம், அல்லது புதிய நாள், நேரம் சொல்லுங்கள்."),
+ "confirm_reattempt": ("Deliver on {date}, {slot}. Is that right?", "{date}, {slot} ko delivery. Sahi hai?",
+           "{date}, {slot} को डिलीवरी। क्या यह सही है?", "{date}, {slot} டெலிவரி. சரியா?"),
+ "confirm_address": ("New address: {address}. Is that right?", "Naya address: {address}. Sahi hai?", "नया पता: {address}। क्या यह सही है?", "புதிய முகவரி: {address}. சரியா?"),
+ "confirm_prepaid": ("Switch to online payment? A payment link will be sent.", "Online payment kar dein? Payment link aayega.",
+           "ऑनलाइन भुगतान कर दें? पेमेंट लिंक आएगा।", "ஆன்லைன் கட்டணமாக மாற்றலாமா? பணம் செலுத்தும் இணைப்பு வரும்."),
+ "confirm_rto": ("Return this order to the seller. Are you sure?", "Order seller ko wapas bhej dein. Pakka?",
+           "ऑर्डर विक्रेता को वापस भेज दें। पक्का?", "ஆர்டரை விற்பனையாளருக்குத் திருப்பி அனுப்பலாமா?"),
+ "done": ("Done. Your request is saved. Thank you!", "Ho gaya. Aapki request save ho gayi. Dhanyavaad!", "हो गया। आपका अनुरोध दर्ज हो गया। धन्यवाद!", "முடிந்தது. உங்கள் கோரிக்கை பதிவானது. நன்றி!"),
+ "ask_slot": ("Which day and time: morning, afternoon or evening?", "Kis din, aur subah, dopahar ya shaam?", "किस दिन, और सुबह, दोपहर या शाम?", "எந்த நாள்? காலை, மதியம், மாலை?"),
+ "sunday": ("We do not deliver on Sunday. Which other day?", "Sunday ko delivery nahi hoti. Koi aur din?", "रविवार को डिलीवरी नहीं होती। कोई और दिन?", "ஞாயிறு டெலிவரி இல்லை. வேறு எந்த நாள்?"),
+ "bad_date": ("We can deliver from today up to 3 days ahead. Which day?", "Aaj se 3 din tak delivery ho sakti hai. Kaunsa din?", "आज से 3 दिन तक डिलीवरी हो सकती है। कौन सा दिन?", "இன்று முதல் 3 நாட்களுக்குள் டெலிவரி. எந்த நாள்?"),
+ "bad_pin": ("That pincode does not work. Please send the correct 6 digit pincode.", "Yeh pincode sahi nahi hai. Sahi 6 digit pincode bhejiye.",
+           "यह पिनकोड सही नहीं है। सही 6 अंकों का पिनकोड भेजें।", "இந்த பின்கோடு சரியில்லை. சரியான 6 இலக்க பின்கோடு அனுப்புங்கள்."),
+ "no_promise": ("I cannot offer discounts or refunds. I can arrange another delivery, or a return.", "Discount ya refund nahi de sakte. Dobara delivery ya return kar sakte hain.",
+           "छूट या रिफंड नहीं दे सकते। दोबारा डिलीवरी या वापसी कर सकते हैं।", "தள்ளுபடியோ பணத்தைத் திருப்பித் தருவதோ இயலாது. மறு டெலிவரி அல்லது திருப்பி அனுப்பலாம்."),
+ "close": ("Sorry for the trouble. You can contact our support team.", "Pareshani ke liye sorry. Aap support team se baat kar sakte hain.",
+           "परेशानी के लिए माफ़ी। आप सपोर्ट टीम से बात कर सकते हैं।", "சிரமத்திற்கு மன்னிக்கவும். எங்கள் உதவிக் குழுவைத் தொடர்பு கொள்ளலாம்."),
+ "opted_out": ("You will not get any more messages.", "Ab aapko message nahi aayenge.", "अब आपको संदेश नहीं आएँगे।", "இனி உங்களுக்கு செய்திகள் வராது."),
+ "redirect": ("I can only help with this delivery: a new time, address, payment or return.", "Main sirf is delivery mein madad kar sakta hoon: time, address, payment ya return.",
+           "मैं सिर्फ़ इस डिलीवरी में मदद कर सकता हूँ: समय, पता, भुगतान या वापसी।", "இந்த டெலிவரிக்கு மட்டுமே உதவ முடியும்: நேரம், முகவரி, கட்டணம், திருப்பம்."),
+ "handoff": ("Our team will follow up with you.", "Humari team aapse baat karegi.", "हमारी टीम आपसे संपर्क करेगी।", "எங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்."),
+ "reminder": ("Reminder: your order is waiting. Please reply.", "Reminder: aapka order ruka hua hai. Reply kijiye.", "रिमाइंडर: आपका ऑर्डर रुका हुआ है। कृपया जवाब दें।", "நினைவூட்டல்: உங்கள் ஆர்டர் காத்திருக்கிறது. பதில் அனுப்புங்கள்."),
+}
+LANGS = ("en", "hinglish", "hi", "ta")
+
+
+def say(key, lang, **values):
+    return T[key][LANGS.index(lang)].format(**values)
+
+
+def detect(text, current):
+    if re.search(r"[\u0900-\u097f]", text):
+        return "hi"
+    if re.search(r"[\u0b80-\u0bff]", text):
+        return "ta"
+    words = set(re.findall(r"[a-z]+", text.lower()))
+    if words & {"hai", "haan", "nahi", "kal", "parso", "bhej", "karo", "kya", "mein", "tha", "chahiye", "lunga", "batao", "tum"}:
+        return "hinglish"
+    if text.strip().lower() == "stop" or not words:
+        return current
+    return "en"
