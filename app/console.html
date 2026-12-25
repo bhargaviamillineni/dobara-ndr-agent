@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dobara ops</title>
+<style>
+body{font:14px system-ui;margin:0;background:#f5f6f4;color:#1d2320}header{background:#14513f;color:#fff;padding:12px 16px;font-size:18px}
+main{padding:16px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.card{background:#fff;border:1px solid #dde2df;border-radius:10px;padding:12px;overflow:auto;max-height:70vh}
+.stats{display:flex;gap:10px;flex-wrap:wrap;padding:16px 16px 0}.stats div{background:#fff;border-radius:10px;padding:10px 16px;border:1px solid #dde2df}.stats b{display:block;font-size:22px}
+input,select,button{font:inherit;padding:6px 9px;margin:2px;border-radius:6px;border:1px solid #bbc4bf}button{background:#14513f;color:#fff;cursor:pointer}
+.row{padding:8px;border-bottom:1px solid #eee;cursor:pointer}.row:hover{background:#eef5f1}
+.event{margin:6px 0;padding:6px 9px;border-radius:8px;background:#f0f1f0;white-space:pre-wrap;word-break:break-word}.agent{background:#e3f4ea}.customer{background:#e6eefc}.write_failed{background:#fde4e1}
+</style>
+<header>Dobara · NDR rescue console</header>
+<div style="padding:12px 16px 0"><input id="pw" type="password" placeholder="Console password"><button onclick="load()">Open</button>
+<input id="awb" placeholder="AWB to start a chat"><button onclick="start()">Start chat</button></div>
+<div class="stats" id="stats"></div>
+<main>
+<section class="card"><select id="filter" onchange="draw()"><option value="">All states</option><option>waiting</option><option>done</option><option>human</option><option>closed</option><option>opted_out</option></select>
+<input id="search" placeholder="Search AWB or brand" oninput="draw()"><div id="list"></div></section>
+<section class="card"><div id="tools"></div><div id="detail">Pick a conversation.</div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let rows=[],open=null;
+async function api(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Console-Password":$("pw").value},body:body&&JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+async function load(){try{const d=await api("/api/ops/conversations");rows=d.conversations;const m=d.metrics;
+$("stats").replaceChildren(...[["Contacted",m.contacted],["Resolved",m.resolved],["Rescued %",m.rescued_pct],["Median minutes to resolve",m.median_minutes??"–"],["AI calls",m.ai_calls]].map(([k,v])=>{const c=el("div",k);c.prepend(el("b",v));return c}));draw();if(open)show(open)}catch(e){$("list").textContent=e.message}}
+function draw(){const s=$("filter").value,q=$("search").value.toLowerCase();$("list").replaceChildren(...rows.filter(r=>(!s||r.state==s)&&(r.awb+r.brand).toLowerCase().includes(q)).map(r=>{const d=el("div",`${r.awb} · ${r.brand} · ${r.reason} · ${r.state}`,"row");d.onclick=()=>show(r.id);return d}))}
+async function show(id){const d=await api("/api/ops/conversations/"+id);if(open!==id){const input=el("input","");input.placeholder="Reply as ops";const b=el("button","Take over / send");b.onclick=async()=>{await api(`/api/ops/conversations/${id}/takeover`,{text:input.value});input.value="";load()};const a=el("a"," Open customer chat");a.href="/chat#"+id;a.target="_blank";$("tools").replaceChildren(input,b,a);open=id}
+$("detail").replaceChildren(el("h3",`${d.awb} · ${d.state}`),...d.timeline.map(t=>el("div",`${t.at.slice(11,19)}  ${t.type}: ${typeof t.detail=="string"?t.detail:JSON.stringify(t.detail)}`,"event "+t.type)))}
+async function start(){try{await api("/api/ops/start",{awb:$("awb").value.trim()});load()}catch(e){alert(e.message)}}
+setInterval(()=>$("pw").value&&load(),5000);
+</script>

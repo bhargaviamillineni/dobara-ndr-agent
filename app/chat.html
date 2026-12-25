@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delivery chat</title>
+<style>
+body{font:15px system-ui;margin:0;background:#ece5dd;display:flex;flex-direction:column;height:100dvh;max-width:520px;margin:auto}
+header{background:#14513f;color:#fff;padding:14px}#log{flex:1;overflow:auto;padding:12px}
+p{background:#fff;padding:8px 11px;border-radius:10px;width:fit-content;max-width:85%;margin:6px 0}p.customer{background:#d9fdd3;margin-left:auto}
+form{display:flex;gap:6px;padding:8px}input{flex:1;padding:10px;border-radius:20px;border:1px solid #bbb;font:inherit}button{border:0;border-radius:20px;background:#14513f;color:#fff;padding:0 18px}
+</style>
+<header>Delivery help</header><div id="log"></div>
+<form id="f"><input id="t" placeholder="Type a message" autocomplete="off" maxlength="1000"><button>Send</button></form>
+<script>
+const id=location.hash.slice(1),log=document.getElementById("log"),box=document.getElementById("t");let count=0;
+async function load(){const r=await fetch("/api/chat/"+id);if(!r.ok){log.textContent="Chat not found.";return}const m=(await r.json()).messages;if(m.length===count)return;count=m.length;
+log.replaceChildren(...m.map(x=>{const p=document.createElement("p");p.textContent=x.text;p.className=x.from;return p}));log.scrollTop=log.scrollHeight}
+document.getElementById("f").onsubmit=async e=>{e.preventDefault();const text=box.value.trim();if(!text)return;box.value="";const r=await fetch("/api/chat/"+id,{method:"POST",body:JSON.stringify({text})});if(!r.ok){box.value=text;alert("Could not send. Please try again.")}load()};
+load();setInterval(load,3000);
+</script>

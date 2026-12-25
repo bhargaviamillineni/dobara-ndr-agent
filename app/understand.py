@@ -19,7 +19,7 @@ def understand(message):
     t = " ".join(message.lower().split())
     bare = t.strip(" .!।")
     # Opt-out first, but "stop wasting my time" is anger, not an opt-out.
-    if bare in ("stop", "unsubscribe") or has(t, "stop messaging", "stop bhejna", "stop sending",
+    if bare in ("stop", "unsubscribe") or bare == "please stop" or has(t, "stop messaging", "stop bhejna", "stop sending", "msg mat karo", "message mat karo", "मैसेज मत भेजो", "संदेश मत भेजो",
                                                "message mat bhejo", "don't message me"):
         return {"intent": "opt_out"}
     if bare in ("yes", "yes, correct", "haan", "haan sahi hai", "हाँ, सही है", "ஆம், சரி", "ok", "correct"):
@@ -34,7 +34,7 @@ def understand(message):
         return {"intent": "address", "pincode": pin}
     if has(t, "online", "upi", "prepaid", "ऑनलाइन", "ஆன்லைனில்"):
         return {"intent": "prepaid"}
-    if has(t, "never ordered", "don't want", "cancel", "return it", "order hi nahi", "nahi chahiye",
+    if not has(t, "cancel mat", "cancel nahi", "don't cancel", "do not cancel") and has(t, "never ordered", "don't want", "cancel", "return it", "order hi nahi", "nahi chahiye",
            "ऑर्डर नहीं", "नहीं चाहिए", "ஆர்டர் செய்யவில்லை", "வேண்டாம்"):
         return {"intent": "rto"}
 

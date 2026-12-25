@@ -1,0 +1,70 @@
+import datetime as dt, os, unittest
+from app import console, llm
+from app.agent import Agent
+from app.store import Store
+from app.understand import IST, understand
+
+
+class TMS:
+    api_key = "k"
+
+    def __init__(self):
+        self.writes = []
+
+    def ndr(self, awb):
+        return {"awb": awb, "reason_code": "CUSTOMER_NOT_REACHABLE", "brand": "B", "courier_remark": "",
+                "address": {"city": "Pune"}, "customer": {"name": "A B", "phone": "9000000000", "preferred_language": "en"}}
+
+    def request(self, method, path):
+        return {"items": [self.ndr(path.split("=")[1])]}
+
+    def ndr_pages(self):
+        yield {"items": [self.ndr("P1"), self.ndr("P2"), self.ndr("P3")]}
+
+    def write(self, awb, action, body, key):
+        self.writes.append(action)
+
+
+class Flow(unittest.TestCase):
+    def setUp(self):
+        self.now = dt.datetime(2026, 12, 22, 10, tzinfo=IST)
+        self.agent, self.tms = Agent(Store(":memory:"), now=lambda: self.now), TMS()
+
+    def test_nothing_is_written_before_yes(self):
+        conv, _ = self.agent.start(self.tms, "A1")
+        self.agent.handle(self.tms, conv["id"], "tomorrow evening please")
+        self.assertEqual(self.tms.writes, [])
+        self.agent.handle(self.tms, conv["id"], "yes")
+        self.agent.handle(self.tms, conv["id"], "yes")
+        self.assertEqual(self.tms.writes, ["reattempt"])
+
+    def test_one_reminder_then_ops(self):
+        conv, _ = self.agent.start(self.tms, "A1")
+        for _ in range(3):
+            self.now += dt.timedelta(hours=3)
+            self.agent.remind()
+        saved = self.agent.store.get(conv["id"])
+        self.assertEqual(saved["state"], "human")
+        self.assertEqual(sum("Reminder" in str(m["detail"]) for m in saved["timeline"]), 1)
+
+    def test_stop_covers_other_shipments_of_the_same_phone(self):
+        conv, _ = self.agent.start(self.tms, "A1")
+        self.agent.handle(self.tms, conv["id"], "STOP")
+        self.assertEqual(self.agent.start(self.tms, "A2")[1], [])
+
+    def test_polling_respects_the_limit_and_skips_known(self):
+        self.assertEqual(console.poll_once(self.agent, self.tms, 2), 2)
+        self.assertEqual(console.poll_once(self.agent, self.tms, 2), 1)
+
+    def test_console_needs_password(self):
+        self.assertEqual(console.get(self.agent, "/api/ops/conversations", False)[0], 401)
+
+    def test_ai_never_sees_addresses_and_cannot_confirm(self):
+        self.assertIsNone(llm.mask("Flat 3, MG Road, 411001"))
+        self.assertIsNone(llm.mask("call 98765 43210"))  # long numbers: not sent at all
+        self.assertNotIn("987654", llm.mask("call 987 654 3210"))
+        self.assertIsNone(llm.validate('{"intent": "confirm"}'))
+
+    def test_dangerous_readings(self):
+        self.assertNotEqual(understand("cancel mat karna, kal bhej do")["intent"], "rto")
+        self.assertEqual(understand("please stop")["intent"], "opt_out")

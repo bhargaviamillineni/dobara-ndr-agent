@@ -1,6 +1,7 @@
 """The conversation flow: understand -> propose -> customer confirms -> write to TMS."""
-import datetime as dt, hashlib, json, re, threading, uuid
+import datetime as dt, hashlib, hmac, json, os, re, threading, uuid
 
+from app import llm
 from app.address import parse
 from app.messages import SLOTS, detect, say
 from app.tms import TMSError
@@ -40,7 +41,10 @@ class Agent:
         self.log(conv, "agent", text)
         return text
 
-    def start(self, tms, awb):
+    def opted_out(self, phone_id):
+        return any(c.get("phone_id") == phone_id and c["state"] == "opted_out" for c in self.store.all())
+
+    def start(self, tms, awb, ndr=None):
         owner = hashlib.sha256(tms.api_key.encode()).hexdigest()[:16]
         with self.lock((owner, awb)):
             for conv in self.store.all():
@@ -48,16 +52,23 @@ class Agent:
                     if conv["state"] in FINISHED:  # never message a finished or opted-out customer again
                         return conv, []
                     return conv, [m["detail"] for m in conv["timeline"] if m["type"] == "agent"]
-            ndr = find_ndr(tms.request("GET", f"/v1/ndr?awb={awb}"), awb)
+            ndr = ndr or find_ndr(tms.request("GET", f"/v1/ndr?awb={awb}"), awb)
             if not ndr:
                 raise LookupError(f"no NDR for {awb}")
             preferred = ndr["customer"].get("preferred_language")
-            conv = {"id": uuid.uuid4().hex, "owner": owner, "awb": awb, "reason": ndr["reason_code"],
+            salt = os.environ.get("PHONE_SALT", "dev-salt").encode()
+            phone_id = hmac.new(salt, f"{owner}{ndr['customer'].get('phone', awb)}".encode(), "sha256").hexdigest()
+            conv = {"id": uuid.uuid4().hex, "owner": owner, "phone_id": phone_id, "created_at": self.now().isoformat(), "awb": awb, "reason": ndr["reason_code"],
                     "brand": ndr["brand"], "city": ndr["address"]["city"], "lang": preferred or "en",
                     "state": "waiting", "pending": None, "draft": {}, "revision": 0, "reminded": False,
                     "last_at": self.now().isoformat(), "timeline": []}
             self.log(conv, "ndr", f"{ndr['reason_code']}: {ndr['courier_remark']}")
             out = []
+            if self.opted_out(phone_id):
+                conv["state"] = "opted_out"
+                self.log(conv, "handoff", "customer opted out earlier: no message sent")
+                self.store.save(conv)
+                return conv, out
             for lang in ([preferred] if preferred else ["en", "hi"]):
                 conv["lang"] = lang
                 text = say("hello", lang, name=ndr["customer"]["name"].split()[0], brand=ndr["brand"], awb=awb)
@@ -81,6 +92,11 @@ class Agent:
 
     def reply(self, tms, conv, text):
         intent = understand(text)
+        if intent["intent"] == "unclear" and conv["state"] == "waiting":
+            guess = llm.classify(text)
+            if guess:
+                intent = guess
+                self.log(conv, "ai_used", guess["intent"])
         kind = intent["intent"]
         self.log(conv, "understood", intent)
         if conv["state"] == "opted_out":
@@ -98,6 +114,7 @@ class Agent:
             action, body = conv["pending"]
             if self.write(tms, conv, action, body):
                 conv["state"], conv["pending"] = "done", None
+                conv["outcome"], conv["resolved_at"] = action, self.now().isoformat()
                 return [self.send(conv, "done")]
             conv["state"] = "human"
             return [self.send(conv, "handoff")]
@@ -170,6 +187,18 @@ class Agent:
         conv["revision"] += 1
         self.log(conv, "write_ok", {"action": action})
         return True
+
+    def human(self, conv_id, text=""):
+        """Ops takes over; the agent stays silent from now on."""
+        with self.lock(conv_id):
+            conv = self.store.get(conv_id)
+            if not conv or conv["state"] == "opted_out":
+                raise LookupError("cannot message this conversation")
+            conv["state"], conv["pending"] = "human", None
+            self.log(conv, "handoff", "taken over by ops")
+            if text:
+                self.log(conv, "agent", text)
+            self.store.save(conv)
 
     def remind(self, wait=dt.timedelta(hours=2)):
         """One reminder, then hand to ops. Returns how many conversations changed."""
