@@ -104,6 +104,24 @@ class Flow(unittest.TestCase):
         self.assertIn("nothing has changed", say("no"))
         self.assertEqual(self.tms.writes, [])
 
+    def test_typos_and_partial_answers(self):
+        chats = [["any day is fine but contact evening"], ["tomorror evening is ok"], ["evening", "tomorrow"],
+                 ["tmrw", "evng"], ["kal", "shaam"]]
+        for number, turns in enumerate(chats):
+            tms = TMS()
+            agent = Agent(Store(":memory:"), now=lambda: self.now)
+            conv, _ = agent.start(tms, f"T{number}")
+            for text in turns + ["yes"]:
+                agent.handle(tms, conv["id"], text)
+            self.assertEqual(tms.writes, ["reattempt"], turns)
+
+    def test_free_time_is_not_a_discount_request_and_weekdays(self):
+        self.assertNotEqual(understand("i am free after 5")["intent"], "asks_promise")
+        self.assertEqual(understand("is delivery free?")["intent"], "asks_promise")
+        conv, _ = self.agent.start(self.tms, "A1")
+        reply = self.agent.handle(self.tms, conv["id"], "friday morning")[0]  # today in this test is Tuesday 22nd
+        self.assertIn("2026-12-25", reply)
+
     def test_console_needs_password(self):
         self.assertEqual(console.get(self.agent, "/api/ops/conversations", False)[0], 401)
 

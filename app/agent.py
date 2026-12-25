@@ -129,6 +129,14 @@ class Agent:
         if text.lower().strip(" .!।") in NO:
             conv["pending"], conv["draft"] = None, {}
             return [self.send(conv, "options")]
+        if kind == "needs_person":  # outside what the agent may do: a real handoff, not a brush-off
+            conv["state"], conv["pending"] = "human", None
+            return [self.send(conv, "handoff")]
+        if kind in ("who", "why", "greeting"):
+            conv["pending"] = None
+            if kind == "who":
+                return [self.send(conv, "who", brand=conv["brand"], awb=conv["awb"])]
+            return [self.send(conv, conv["reason"] if kind == "why" else "options")]
         if kind == "pay_later":
             conv["pending"] = None
             return [self.send(conv, "pay_later")]
@@ -157,8 +165,21 @@ class Agent:
         for field in ("day_offset", "slot"):
             if intent[field] is not None:
                 draft[field] = intent[field]
-        if "day_offset" not in draft or "slot" not in draft:
+        if intent.get("any_day") and intent["day_offset"] is None:  # propose the next delivery day
+            draft["day_offset"] = 1 if resolve_date(1, self.now())[0] else 2
+        if "weekday" in intent:
+            offset = (intent["weekday"] - self.now().astimezone(IST).weekday()) % 7
+            if intent["weekday"] == 6:
+                return self.send(conv, "sunday")
+            if offset > 3:
+                return self.send(conv, "bad_date")
+            draft["day_offset"] = offset
+        if "day_offset" not in draft and "slot" not in draft:
             return self.send(conv, "ask_slot")
+        if "day_offset" not in draft:
+            return self.send(conv, "ask_day", slot=SLOTS[conv["lang"]][draft["slot"]])
+        if "slot" not in draft:
+            return self.send(conv, "ask_time")
         date, problem = resolve_date(draft["day_offset"], self.now())
         if problem:
             del draft["day_offset"]

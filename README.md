@@ -69,10 +69,10 @@ Enabled with `ENABLE_EVAL=1`.
 ## Testing
 | Check | Command | Result (25 Dec) |
 |---|---|---|
-| Automated tests | `python -m unittest discover -s tests` | 18 of 18 pass |
+| Automated tests | `python -m unittest discover -s tests` | 20 of 20 pass |
 | 300 pilot chats, fake TMS | `python -m tests.eval_flow <sample_conversations.jsonl>` | 300 of 300 |
 | Five actions, live app and sandbox | `python scripts/live_check.py` | 5 of 5 |
-| New, harder wording | `python -m tests.hard_cases` | 12 of 16 |
+| New, harder wording | `python -m tests.hard_cases` | 13 of 16 |
 
 **Read the 300 of 300 with care.** The pilot chats repeat a small set of sentences, so this does not show how the agent
 handles new wording. The harder cases show where it still fails, and some rules were added after seeing them.
