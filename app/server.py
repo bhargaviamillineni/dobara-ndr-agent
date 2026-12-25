@@ -88,6 +88,7 @@ def reminders():
         time.sleep(60)
         try:
             agent.remind()
+            console.flush_all(agent, keys)
         except Exception as e:  # one bad record must not stop reminders for everyone
             print("reminder error:", type(e).__name__)
 

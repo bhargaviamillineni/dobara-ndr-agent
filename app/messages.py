@@ -44,6 +44,8 @@ T = {
  "opted_out": ("You will not get any more messages.", "Ab aapko message nahi aayenge.", "अब आपको संदेश नहीं आएँगे।", "இனி உங்களுக்கு செய்திகள் வராது."),
  "redirect": ("I can only help with this delivery: a new time, address, payment or return.", "Main sirf is delivery mein madad kar sakta hoon: time, address, payment ya return.",
            "मैं सिर्फ़ इस डिलीवरी में मदद कर सकता हूँ: समय, पता, भुगतान या वापसी।", "இந்த டெலிவரிக்கு மட்டுமே உதவ முடியும்: நேரம், முகவரி, கட்டணம், திருப்பம்."),
+ "saving": ("We have your request but it is not saved yet. We are still trying.", "Aapki request mil gayi, abhi save nahi hui. Hum koshish kar rahe hain.",
+           "आपका अनुरोध मिल गया, अभी दर्ज नहीं हुआ। हम कोशिश कर रहे हैं।", "உங்கள் கோரிக்கை கிடைத்தது, இன்னும் பதிவாகவில்லை. முயற்சி செய்கிறோம்."),
  "handoff": ("Our team will follow up with you.", "Humari team aapse baat karegi.", "हमारी टीम आपसे संपर्क करेगी।", "எங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்."),
  "reminder": ("Reminder: your order is waiting. Please reply.", "Reminder: aapka order ruka hua hai. Reply kijiye.", "रिमाइंडर: आपका ऑर्डर रुका हुआ है। कृपया जवाब दें।", "நினைவூட்டல்: உங்கள் ஆர்டர் காத்திருக்கிறது. பதில் அனுப்புங்கள்."),
 }

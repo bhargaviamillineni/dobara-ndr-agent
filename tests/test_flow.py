@@ -2,6 +2,7 @@ import datetime as dt, os, unittest
 from app import console, llm
 from app.agent import Agent
 from app.store import Store
+from app.tms import TMSError
 from app.understand import IST, understand
 
 
@@ -55,6 +56,31 @@ class Flow(unittest.TestCase):
     def test_polling_respects_the_limit_and_skips_known(self):
         self.assertEqual(console.poll_once(self.agent, self.tms, 2), 2)
         self.assertEqual(console.poll_once(self.agent, self.tms, 2), 1)
+
+    def test_unreachable_tms_is_retried_with_the_same_key(self):
+        keys, down = [], [True]
+        def write(awb, action, body, key):
+            keys.append(key)
+            if down[0]:
+                raise TMSError(0, "no response")
+        self.tms.write = write
+        for text, final in (("tomorrow evening", "done"), ("STOP", "opted_out")):
+            conv, _ = self.agent.start(self.tms, "A" + final)
+            keys.clear()
+            down[0] = True
+            self.agent.handle(self.tms, conv["id"], text)
+            if final == "done":
+                self.agent.handle(self.tms, conv["id"], "yes")
+                self.assertEqual(self.agent.store.get(conv["id"])["state"], "retrying")
+            down[0] = False
+            self.agent.flush(self.tms, conv["id"])
+            saved = self.agent.store.get(conv["id"])
+            self.assertEqual((saved["state"], saved["outbox"], len(set(keys))), (final, [], 1))
+
+    def test_yes_variants(self):
+        for text in ("ji haan bilkul", "haan ji", "ok"):
+            self.assertEqual(understand(text)["intent"], "confirm", text)
+        self.assertNotEqual(understand("ok but not tomorrow")["intent"], "confirm")
 
     def test_console_needs_password(self):
         self.assertEqual(console.get(self.agent, "/api/ops/conversations", False)[0], 401)

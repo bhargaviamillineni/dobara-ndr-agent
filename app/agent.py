@@ -7,7 +7,8 @@ from app.messages import SLOTS, detect, say
 from app.tms import TMSError
 from app.understand import IST, resolve_date, understand
 
-FINISHED = ("done", "closed", "opted_out", "human")
+FINISHED = ("done", "closed", "opted_out", "human", "retrying")
+MAX_ROUNDS = 10
 NO = ("no", "nahi", "nahin", "नहीं", "இல்லை", "no that's wrong")
 
 
@@ -108,6 +109,8 @@ class Agent:
             return [self.send(conv, "opted_out")]
         if conv["state"] == "human":
             return []
+        if conv["state"] == "retrying":
+            return [self.send(conv, "saving")]
         if conv["state"] in ("done", "closed"):
             return [self.send(conv, "handoff")]
         if kind == "confirm" and conv["pending"]:
@@ -116,7 +119,10 @@ class Agent:
                 conv["state"], conv["pending"] = "done", None
                 conv["outcome"], conv["resolved_at"] = action, self.now().isoformat()
                 return [self.send(conv, "done")]
-            conv["state"] = "human"
+            if conv.get("outbox"):  # TMS unreachable: keep trying, do not claim success
+                conv["state"], conv["pending"] = "retrying", None
+                return [self.send(conv, "saving")]
+            conv["state"] = "human"  # TMS refused it: a person has to look
             return [self.send(conv, "handoff")]
         if text.lower().strip(" .!।") in NO:
             conv["pending"] = None
@@ -179,14 +185,43 @@ class Agent:
         key = hashlib.sha256(raw.encode()).hexdigest()
         self.log(conv, "write_started", {"action": action, "body": body, "key": key})
         self.store.save(conv)  # saved BEFORE calling, so the same key is reused after a crash
+        status = self.attempt(tms, conv, action, body, key)
+        if status is not None and (status == 0 or status == 429 or status >= 500):
+            # The write may or may not have happened. Sending it again with the same key is safe.
+            conv.setdefault("outbox", []).append([action, body, key, 0])
+        return status is None
+
+    def attempt(self, tms, conv, action, body, key):
+        """Returns None on success, otherwise the HTTP status (0 = no response)."""
         try:
             tms.write(conv["awb"], action, body, key)
         except TMSError as e:
             self.log(conv, "write_failed", {"action": action, "status": e.status})
-            return False
+            return e.status
         conv["revision"] += 1
         self.log(conv, "write_ok", {"action": action})
-        return True
+        return None
+
+    def flush(self, tms, conv_id):
+        """Retry the writes that are still waiting for the TMS."""
+        with self.lock(conv_id):
+            conv = self.store.get(conv_id)
+            waiting = []
+            for action, body, key, rounds in conv.get("outbox", []):
+                status = self.attempt(tms, conv, action, body, key)
+                if status is None:
+                    if action != "opt-out" and conv["state"] == "retrying":
+                        conv["state"], conv["outcome"] = "done", action
+                        conv["resolved_at"] = self.now().isoformat()
+                        self.send(conv, "done")
+                elif (status == 0 or status == 429 or status >= 500) and rounds + 1 < MAX_ROUNDS:
+                    waiting.append([action, body, key, rounds + 1])
+                else:
+                    self.log(conv, "handoff", f"{action} could not be saved: ops must check")
+                    if conv["state"] == "retrying":
+                        conv["state"] = "human"
+            conv["outbox"] = waiting
+            self.store.save(conv)
 
     def human(self, conv_id, text=""):
         """Ops takes over; the agent stays silent from now on."""

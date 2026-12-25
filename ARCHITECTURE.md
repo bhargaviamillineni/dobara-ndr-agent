@@ -26,5 +26,6 @@ One record per conversation: id, tenant hash, salted phone hash, AWB, reason, la
 | TMS keys of test tenants kept in memory | not stored on disk | those chats cannot write after a restart |
 
 ## Known limits
-- A failed opt-out write is recorded on the timeline but not retried.
+- Writes that get no answer are retried every minute with the same key, up to 10 rounds, then left to ops.
+- Retries for test-tenant chats stop after a restart, because their keys are only in memory.
 - Brand configuration and voice calls are not built.

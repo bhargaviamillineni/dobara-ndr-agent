@@ -36,3 +36,4 @@ handles new wording. Some rules were added after running tests/hard_cases.py, so
 
 ## AI usage log
 - 24-25 Dec: Claude wrote the first version of the code, tests and documents.
+- 25 Dec: Claude added write retries, STOP retry, takeover warning and more Hinglish/Tanglish words, after a review of the code.

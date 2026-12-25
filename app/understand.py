@@ -15,6 +15,16 @@ def pincode(text):
     return m[-1] if m else None
 
 
+YES_CORE = {"yes", "haan", "han", "correct", "sahi", "bilkul", "ok", "okay", "theek", "हाँ", "हां", "सही", "ஆம்", "சரி"}
+YES_EXTRA = {"ji", "hai", "please", "it", "is", "जी", "है"}
+
+
+def is_yes(text):
+    """Only when every word is agreement, so "ok but not tomorrow" is not a yes."""
+    words = [w for w in re.split(r"[\s,.!।]+", text) if w]
+    return any(w in YES_CORE for w in words) and all(w in YES_CORE | YES_EXTRA for w in words)
+
+
 def understand(message):
     t = " ".join(message.lower().split())
     bare = t.strip(" .!।")
@@ -22,7 +32,7 @@ def understand(message):
     if bare in ("stop", "unsubscribe") or bare == "please stop" or has(t, "stop messaging", "stop bhejna", "stop sending", "msg mat karo", "message mat karo", "मैसेज मत भेजो", "संदेश मत भेजो",
                                                "message mat bhejo", "don't message me"):
         return {"intent": "opt_out"}
-    if bare in ("yes", "yes, correct", "haan", "haan sahi hai", "हाँ, सही है", "ஆம், சரி", "ok", "correct"):
+    if is_yes(t):
         return {"intent": "confirm"}
     if has(t, "discount", "refund", "cashback", "free", "छूट", "रिफंड", "தள்ளுபடி"):
         return {"intent": "asks_promise"}
@@ -39,18 +49,18 @@ def understand(message):
         return {"intent": "rto"}
 
     day = None
-    if has(t, "day after tomorrow", "parso", "parson", "परसों", "நாளை மறுநாள்"):
+    if has(t, "day after tomorrow", "parso", "parson", "परसों", "நாளை மறுநாள்", "naalai marunaal"):
         day = 2
-    elif has(t, "tomorrow", "kal", "कल", "நாளை"):
+    elif has(t, "tomorrow", "kal", "कल", "நாளை", "naalai"):
         day = 1
     elif has(t, "today", "aaj", "आज", "இன்று"):
         day = 0
     slot = next((name for name, words in {
-        "morning": ("morning", "subah", "सुबह", "காலை"),
-        "afternoon": ("afternoon", "dopahar", "दोपहर", "மதியம்"),
-        "evening": ("evening", "shaam", "sham", "शाम", "மாலை")}.items() if has(t, *words)), None)
+        "morning": ("morning", "subah", "सुबह", "காலை", "kaalai"),
+        "afternoon": ("afternoon", "dopahar", "दोपहर", "மதியம்", "madhiyam"),
+        "evening": ("evening", "shaam", "sham", "शाम", "மாலை", "maalai")}.items() if has(t, *words)), None)
     negated = has(t, "not", "don't", "nahi aana", "mat aana", "मत")
-    if slot or (day is not None and has(t, "deliver", "come", "bhej", "भेज")):
+    if slot or (day is not None and has(t, "deliver", "come", "bhej", "भेज", "vaanga", "anuppunga")):
         if negated and not has(t, "ghar pe nahi"):
             return {"intent": "unclear"}
         return {"intent": "reattempt", "day_offset": day, "slot": slot}

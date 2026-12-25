@@ -17,6 +17,15 @@ def tms_for(conv, keys):
     raise LookupError("TMS key for this conversation is not available")
 
 
+def flush_all(agent, keys):
+    for conv in agent.store.all():
+        if conv.get("outbox"):
+            try:
+                agent.flush(tms_for(conv, keys), conv["id"])
+            except LookupError:
+                pass  # no key for that tenant after a restart
+
+
 def messages(conv):
     return [{"from": m["type"], "text": m["detail"]} for m in conv["timeline"] if m["type"] in ("agent", "customer")]
 
