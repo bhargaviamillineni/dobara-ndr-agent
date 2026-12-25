@@ -22,14 +22,17 @@ The console is at `/` and works only when `CONSOLE_PASSWORD` is set. Customer ch
     python -m tests.hard_cases
 
 ## Feature status
+Live app: https://dobara-ndr-agent.onrender.com/
+
 | Feature | Status |
 |---|---|
-| TMS client, chat flow, test endpoints | One re-attempt booked on the real sandbox; other paths tested on a fake TMS |
-| Reminders, polling | Tested against a fake TMS only |
-| Ops console and customer chat page | Tried in a browser against a fake TMS |
-| AI fallback | Written, not yet tried with a real model |
-| Deployment (Dockerfile) | Not yet deployed |
+| Re-attempt, address update, prepaid, return, STOP | Passed on the live app against the sandbox, 25 Dec (`python scripts/live_check.py`) |
+| Ops console and customer chat | Used by hand on the live app |
+| Retries, reminders, polling after restart | Automated tests with a fake TMS |
+| AI fallback | Written, not tried with a real model |
 | Brand config, voice calls | Not built |
+
+On the free host, chat history is lost on restart. Opt-outs and booked re-attempts are read back from the TMS.
 
 The pilot chats repeat a small set of sentences, so a full score on them does not show the agent
 handles new wording. Some rules were added after running tests/hard_cases.py, so it is no longer unseen data.
