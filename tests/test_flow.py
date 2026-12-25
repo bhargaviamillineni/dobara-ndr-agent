@@ -10,7 +10,7 @@ class TMS:
     api_key = "k"
 
     def __init__(self):
-        self.writes = []
+        self.writes, self.stopped, self.booked = [], set(), set()
 
     def ndr(self, awb):
         return {"awb": awb, "reason_code": "CUSTOMER_NOT_REACHABLE", "brand": "B", "courier_remark": "",
@@ -18,6 +18,9 @@ class TMS:
 
     def request(self, method, path):
         return {"items": [self.ndr(path.split("=")[1])]}
+
+    def shipment(self, awb, live=True):
+        return {"opted_out": awb in self.stopped, "next_attempt": "x" if awb in self.booked else None}
 
     def ndr_pages(self):
         yield {"items": [self.ndr("P1"), self.ndr("P2"), self.ndr("P3")]}
@@ -81,6 +84,15 @@ class Flow(unittest.TestCase):
         for text in ("ji haan bilkul", "haan ji", "ok"):
             self.assertEqual(understand(text)["intent"], "confirm", text)
         self.assertNotEqual(understand("ok but not tomorrow")["intent"], "confirm")
+
+    def test_after_restart_the_tms_stops_repeat_messages(self):
+        self.tms.stopped, self.tms.booked = {"P1"}, {"P2"}
+        same = self.tms.ndr
+        self.tms.ndr = lambda awb: {**same(awb), "customer": {"name": "A B", "phone": awb, "preferred_language": "en"}}
+        self.assertEqual(self.agent.start(self.tms, "P1")[1], [])
+        console.poll_once(self.agent, self.tms, 5)
+        messaged = {c["awb"] for c in self.agent.store.all() if c["state"] == "waiting"}
+        self.assertEqual(messaged, {"P3"})
 
     def test_console_needs_password(self):
         self.assertEqual(console.get(self.agent, "/api/ops/conversations", False)[0], 401)

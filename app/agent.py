@@ -56,6 +56,8 @@ class Agent:
             ndr = ndr or find_ndr(tms.request("GET", f"/v1/ndr?awb={awb}"), awb)
             if not ndr:
                 raise LookupError(f"no NDR for {awb}")
+            # Our memory can be lost on restart, the TMS is not. If this call fails, we do not message.
+            shipment = tms.shipment(awb)
             preferred = ndr["customer"].get("preferred_language")
             salt = os.environ.get("PHONE_SALT", "dev-salt").encode()
             phone_id = hmac.new(salt, f"{owner}{ndr['customer'].get('phone', awb)}".encode(), "sha256").hexdigest()
@@ -65,7 +67,7 @@ class Agent:
                     "last_at": self.now().isoformat(), "timeline": []}
             self.log(conv, "ndr", f"{ndr['reason_code']}: {ndr['courier_remark']}")
             out = []
-            if self.opted_out(phone_id):
+            if shipment.get("opted_out") or self.opted_out(phone_id):
                 conv["state"] = "opted_out"
                 self.log(conv, "handoff", "customer opted out earlier: no message sent")
                 self.store.save(conv)

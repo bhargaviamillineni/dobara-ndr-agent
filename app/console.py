@@ -96,6 +96,9 @@ def poll_once(agent, tms, limit):
             if started >= limit:
                 return started
             if ndr["awb"] not in known:
+                if tms.shipment(ndr["awb"], live=False).get("next_attempt"):
+                    known.add(ndr["awb"])  # already booked, for example before a restart
+                    continue
                 agent.start(tms, ndr["awb"], ndr)
                 started += 1
     return started

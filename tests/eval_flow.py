@@ -22,6 +22,9 @@ class FakeTMS:
                            "courier_remark": "", "address": {"city": c["city"]},
                            "customer": {"name": "Test User", "preferred_language": None}}]}
 
+    def shipment(self, awb):
+        return {"opted_out": False}
+
     def pincode(self, pin):
         return {"serviceable": True}
 
