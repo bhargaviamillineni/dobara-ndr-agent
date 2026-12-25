@@ -109,11 +109,3 @@ handles new wording. The harder cases show where it still fails, and some rules 
 | `app/server.py`, `app/console.py` | Web server, console and polling |
 | `docs/discovery.md` | Discovery note |
 | `ARCHITECTURE.md` | Data model and trade-offs |
-
-## AI usage log
-| Date | What AI (Claude) did |
-|---|---|
-| 24 Dec | Analysed the pilot pack; wrote the first TMS client, message rules and tests |
-| 25 Dec | Wrote the conversation flow, console, chat page, documents and deployment file; fixed retry and STOP issues |
-
-The author ran the sandbox and live checks and deployed the app.
