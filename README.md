@@ -3,7 +3,7 @@
 *Dobara* means "once again". When a cash-on-delivery parcel is not delivered, Dobara chats with the customer in their
 language, agrees a fix, confirms it, and updates the transport management system (TMS).
 
-**Live app:** https://dobara-ndr-agent.onrender.com/ (ops console). The free host sleeps when idle, so the first visit can take about a minute.
+**Live app:** https://dobara-ndr-agent.onrender.com/ . The free host sleeps when idle, so the first visit can take about a minute.
 
 ## The problem
 Every failed delivery that turns into a return costs the brand INR 150 to 200. Today a calling desk reaches only about
@@ -43,7 +43,7 @@ flowchart LR
 3. Reply `kal shaam ko bhej do`, then `haan sahi hai`.
 4. Return to the console: the state is `done` and the timeline shows each step.
 
-**Test login** (console password, for reviewers): `Demo-7ygkxc3fgv`
+**Test login** (console password, for reviewers): `Dobara-start`
 The app holds only sandbox practice data.
 
 ## Run locally
