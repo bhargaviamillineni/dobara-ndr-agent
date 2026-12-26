@@ -43,7 +43,8 @@ flowchart LR
 3. Reply `kal shaam ko bhej do`, then `haan sahi hai`.
 4. Return to the console: the state is `done` and the timeline shows each step.
 
-**Test login:** the console password is not published here yet.
+**Test login** (console password, for reviewers): `Demo-7ygkxc3fgv`
+The app holds only sandbox practice data.
 
 ## Run locally
 Needs Python 3.10 or newer. No packages to install.
@@ -85,7 +86,7 @@ handles new wording. The harder cases show where it still fails, and some rules 
 | Replies in English, Hinglish, Hindi and Tamil | Working, using templates |
 | Pincode serviceability check | Built into the address flow |
 | Retries, reminder, automatic polling | Tested with a fake TMS |
-| AI fallback for unclear messages | Switched on for the live app (Gemini) |
+| AI fallback for unclear messages | Set up for Gemini; not yet verified on the live app |
 | Brand settings, voice calls | Not built |
 
 ## Privacy
